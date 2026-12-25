@@ -32,6 +32,7 @@
           "apps/*/web/"
         ],
         excluded: [
+          ~r"lib/telegram_ex/codegen/",
           ~r"/_build/",
           ~r"/deps/",
           ~r"/node_modules/",
