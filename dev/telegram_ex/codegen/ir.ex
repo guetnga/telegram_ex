@@ -94,7 +94,9 @@ defmodule TelegramEx.Codegen.Schema do
     do: :ok
 
   defp validate_expression!(type, _)
-       when type in [:integer, :float, :string, :boolean, :input_file], do: :ok
+       when type in [:integer, :float, :string, :boolean, :input_file] do
+    :ok
+  end
 
   defp validate_expression!(type, _),
     do: raise(ArgumentError, "invalid IR type: #{inspect(type)}")

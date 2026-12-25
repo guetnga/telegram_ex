@@ -168,10 +168,13 @@ defmodule TelegramEx.Codegen.HTMLParser do
 
     expressions =
       Enum.map(refs, fn name ->
-        if Regex.match?(
-             Regex.compile!("[Aa]rray of (?:[A-Za-z]+ )?" <> name <> "\\b"),
-             result_text
-           ), do: {:array, {:ref, name}}, else: {:ref, name}
+        array_pattern = Regex.compile!("[Aa]rray of (?:[A-Za-z]+ )?" <> name <> "\\b")
+
+        if Regex.match?(array_pattern, result_text) do
+          {:array, {:ref, name}}
+        else
+          {:ref, name}
+        end
       end)
 
     expressions =
