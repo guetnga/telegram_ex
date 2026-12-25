@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+
+- Handlers receive `ctx.client` instead of `ctx.token`. Command registration
+  also takes a `TelegramEx.Client`. Builders use generated methods directly.
+
+### Removed
+
+- Removed `TelegramEx.API`. Use `TelegramEx.BotAPI.get_updates(client, offset: offset)`
+  for decoded updates and the corresponding generated methods for other requests.
+
+- Removed the `TelegramEx.Types` helper module. Generated modules such as
+  `TelegramEx.Types.Message` retain their names. Replace `Types.map/2` with
+  `Message.from_map/1` for one message or `Enum.map(messages, &Message.from_map/1)`
+  for a list. Use `[TelegramEx.Types.Update.t()]` for decoded batches,
+  `TelegramEx.FSM.chat_id()` for chat IDs and `t | nil` for nullable values.
+
 ## 1.3.0 - 10-07-2026
 
 ### Added

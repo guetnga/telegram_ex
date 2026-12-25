@@ -108,19 +108,6 @@ defmodule TelegramEx.Builder.Document do
   """
   @spec send(input(), integer()) :: Effect.t()
   def send(input, id) do
-    input
-    |> Effect.wrap()
-    |> Effect.then(fn ctx ->
-      new_ctx =
-        ctx
-        |> Map.put(:chat_id, id)
-        |> Map.put(:method, "sendDocument")
-        |> Map.put(:format, :multipart)
-
-      case API.request(new_ctx) do
-        :ok -> {:ok, new_ctx}
-        {:error, reason} -> {:error, reason}
-      end
-    end)
+    Builder.deliver(input, id, &BotAPI.send_document/2, :multipart)
   end
 end

@@ -36,7 +36,7 @@ them into `TelegramEx.Types.Message` structs and calls `handle_message/2`.
 def handle_message(%{text: "/start", chat: chat}, ctx) do
   ctx
   |> Message.text("Welcome!")
-  |> Message.send(chat["id"])
+  |> Message.send(chat.id)
 end
 ```
 
@@ -47,13 +47,13 @@ tool:
 def handle_message(%{text: "/help", chat: chat}, ctx) do
   ctx
   |> Message.text("Available commands: /start, /help")
-  |> Message.send(chat["id"])
+  |> Message.send(chat.id)
 end
 
 def handle_message(%{text: text, chat: chat}, ctx) do
   ctx
   |> Message.text("You said: #{text}")
-  |> Message.send(chat["id"])
+  |> Message.send(chat.id)
 end
 ```
 
@@ -71,14 +71,14 @@ def handle_message(%{text: "/confirm", chat: chat}, ctx) do
   ctx
   |> Message.text("Please confirm.")
   |> Message.inline_keyboard(keyboard)
-  |> Message.send(chat["id"])
+  |> Message.send(chat.id)
 end
 
 def handle_callback(%{data: "confirm"} = callback, ctx) do
   ctx
   |> Message.text("Confirmed.")
   |> Message.answer_callback_query(callback)
-  |> Message.send(callback.message.chat["id"])
+  |> Message.send(callback.message.chat.id)
 end
 ```
 
@@ -92,7 +92,7 @@ is also used by builder pipelines.
 
 The server puts these keys into the context:
 
-- `:token` - bot token used by API requests
+- `:client` - the bot’s `TelegramEx.Client`, shared with polling and command registration
 - `:state` - current FSM state for the chat, or `nil`
 - `:data` - current FSM data for the chat, or `nil`
 - `:message_thread_id` - present for forum topic messages
@@ -101,8 +101,6 @@ Builders add request data to the same map:
 
 - `:payload` - Telegram API payload under construction
 - `:chat_id` - target chat
-- `:method` - Telegram API method, such as `"sendMessage"`
-- `:format` - `:json` or `:multipart`
 
 This is why builders compose naturally:
 
@@ -130,7 +128,7 @@ Most simple handlers return the effect produced by a builder pipeline:
 def handle_message(%{text: "/start", chat: chat}, ctx) do
   ctx
   |> Message.text("Welcome!")
-  |> Message.send(chat["id"])
+  |> Message.send(chat.id)
 end
 ```
 
@@ -159,3 +157,37 @@ For each update, TelegramEx:
 
 This keeps application code small: handlers describe behavior, while the server
 handles polling, parsing, context setup, and state persistence.
+
+## Low-level Bot API
+
+Use the generated methods directly when a builder doesn't cover a request.
+
+```elixir
+{:ok, message} = TelegramEx.BotAPI.send_message(ctx.client, chat_id: 123, text: "Hello")
+message.chat.id
+```
+
+Nested values are structs. Use `message.from.id` when the sender is present.
+The legacy `message.reply` field mirrors `message.reply_to_message`.
+See `TelegramEx.Client` for multipart uploads and transport configuration.
+
+## Maintaining the generated code
+
+The pinned [Telegram HTML documentation](https://core.telegram.org/bots/api)
+lives in `dev/telegram_ex/codegen/bot_api.html`. Run `mix tgx.gen --refresh`
+to fetch a new snapshot. For offline regeneration and review, run
+
+```sh
+mix tgx.gen
+mix format
+mix tgx.gen --check
+mix test
+git diff
+```
+
+Commit the snapshot. Run `mix tgx.gen` after cloning and before tests or packaging.
+Git ignores `lib/telegram_ex/codegen/types/` and `lib/telegram_ex/codegen/bot_api.ex`. The Floki parser builds
+a schema in `dev/telegram_ex/codegen`. Review return types and union selectors
+when Telegram changes its wording, since both come from prose. Compatibility
+aliases are applied before rendering. Hex ships the generated modules under
+`lib`. Consumer compilation requires neither Floki nor the snapshot.

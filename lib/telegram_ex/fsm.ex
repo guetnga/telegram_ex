@@ -6,7 +6,7 @@ defmodule TelegramEx.FSM do
   handlers. See [Finite State Machines](fsm.md) for workflow examples.
   """
 
-  @type chat_id :: TelegramEx.Types.chat_id()
+  @type chat_id :: integer()
 
   @doc """
   Initializes the FSM storage for a bot.

@@ -19,17 +19,15 @@ defmodule TelegramEx do
   @typedoc """
   Context map passed to all handlers.
 
-  Contains bot token, FSM state/data, and builder request data.
+  Contains bot client, FSM state/data, and builder request data.
   """
   @type context :: %{
-          required(:token) => String.t(),
+          required(:client) => TelegramEx.Client.t(),
           required(:state) => atom() | nil,
           required(:data) => term(),
           optional(:message_thread_id) => integer(),
           optional(:payload) => map(),
-          optional(:chat_id) => integer(),
-          optional(:method) => String.t(),
-          optional(:format) => :json | :multipart
+          optional(:chat_id) => integer()
         }
 
   @typedoc """
@@ -72,7 +70,7 @@ defmodule TelegramEx do
       import TelegramEx
       import TelegramEx.FSM, only: [defstate: 2]
       import TelegramEx.Command, only: [defcommand: 3]
-      alias TelegramEx.{API, Config, Effect, FSM}
+      alias TelegramEx.{BotAPI, Config, Effect, FSM}
 
       import TelegramEx.Effect, only: [on_error: 3, recover: 3, recover_with: 3]
       require TelegramEx.Effect
