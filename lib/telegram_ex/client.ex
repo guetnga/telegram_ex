@@ -33,44 +33,41 @@ defmodule TelegramEx.Client do
 
   @doc false
   def call(%__MODULE__{} = client, method, params, result, required) do
-    missing = Enum.filter(required, &(not Keyword.has_key?(params, &1) or is_nil(params[&1])))
+    missing = Enum.filter(required, &is_nil(params[&1]))
 
     if missing != [] do
       {:error, {:missing_parameters, missing}}
     else
       payload = params |> Map.new() |> encode()
 
-      options =
-        case client.format do
-          :json ->
-            [json: payload]
-
-          :multipart ->
-            [form_multipart: Enum.map(payload, fn {key, value} -> {key, multipart(value)} end)]
-        end
-
+      url = "#{String.trim_trailing(client.base_url, "/")}/bot#{client.token}/#{method}"
       request = client.request || default_request()
 
-      response =
-        Req.post(
-          request,
-          [url: "#{String.trim_trailing(client.base_url, "/")}/bot#{client.token}/#{method}"] ++
-            options
-        )
+      request
+      |> Req.post([url: url] ++ body_options(client.format, payload))
+      |> handle_response(result)
+    end
+  end
 
-      case response do
-        {:ok, %{status: 200, body: %{"ok" => true, "result" => value}}} ->
-          {:ok, TelegramEx.Decoder.decode(result, value)}
+  defp body_options(:json, payload), do: [json: payload]
 
-        {:ok, %{body: %{"ok" => false} = body}} ->
-          {:error, TelegramEx.Error.from_body(body)}
+  defp body_options(:multipart, payload) do
+    [form_multipart: Enum.map(payload, fn {key, value} -> {key, multipart(value)} end)]
+  end
 
-        {:ok, response} ->
-          {:error, {:unexpected_response, response.status, response.body}}
+  defp handle_response(response, result) do
+    case response do
+      {:ok, %{status: 200, body: %{"ok" => true, "result" => value}}} ->
+        {:ok, TelegramEx.Decoder.decode(result, value)}
 
-        {:error, reason} ->
-          {:error, reason}
-      end
+      {:ok, %{body: %{"ok" => false} = body}} ->
+        {:error, TelegramEx.Error.from_body(body)}
+
+      {:ok, response} ->
+        {:error, {:unexpected_response, response.status, response.body}}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 

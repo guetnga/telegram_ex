@@ -6,29 +6,27 @@ defmodule TelegramEx.DeliveryTest do
 
   defp context do
     adapter = fn request ->
-      path = request.url.path
-
-      body =
-        case path do
-          "/bottest/sendDocument" ->
-            send(self(), {path, IO.iodata_to_binary(Enum.to_list(request.body))})
-            %{"ok" => true, "result" => %{"message_id" => 1}}
-
-          _ ->
-            params = Jason.decode!(request.body)
-            send(self(), {path, params})
-
-            case params do
-              %{"text" => "fail"} -> %{"ok" => false, "error_code" => 400}
-              %{"callback_query_id" => _} -> %{"ok" => true, "result" => true}
-              _ -> %{"ok" => true, "result" => %{"message_id" => 2}}
-            end
-        end
-
+      body = response_body(request.url.path, request.body)
       {request, Req.Response.new(status: 200, body: body)}
     end
 
     %{client: Client.new("test", request: Req.new(adapter: adapter)), message_thread_id: 17}
+  end
+
+  defp response_body("/bottest/sendDocument" = path, body) do
+    send(self(), {path, IO.iodata_to_binary(Enum.to_list(body))})
+    %{"ok" => true, "result" => %{"message_id" => 1}}
+  end
+
+  defp response_body(path, body) do
+    params = Jason.decode!(body)
+    send(self(), {path, params})
+
+    case params do
+      %{"text" => "fail"} -> %{"ok" => false, "error_code" => 400}
+      %{"callback_query_id" => _} -> %{"ok" => true, "result" => true}
+      _ -> %{"ok" => true, "result" => %{"message_id" => 2}}
+    end
   end
 
   test "acknowledging a callback preserves the message and topic" do
