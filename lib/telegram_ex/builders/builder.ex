@@ -52,9 +52,28 @@ defmodule TelegramEx.Builder do
     |> then(&Map.put(ctx, :payload, &1))
   end
 
+  @doc false
+  def deliver(input, chat_id, method, format \\ :json) do
+    input
+    |> Effect.wrap()
+    |> Effect.then(fn ctx ->
+      params = Map.put(Map.get(ctx, :payload, %{}), :chat_id, chat_id)
+
+      params =
+        if ctx[:message_thread_id],
+          do: Map.put(params, :message_thread_id, ctx.message_thread_id),
+          else: params
+
+      case method.(%{ctx.client | format: format}, Map.to_list(params)) do
+        {:ok, _message} -> {:ok, Map.put(ctx, :chat_id, chat_id)}
+        {:error, reason} -> {:error, reason}
+      end
+    end)
+  end
+
   defmacro __using__(_opts) do
     quote do
-      alias TelegramEx.{API, Builder, Effect}
+      alias TelegramEx.{BotAPI, Builder, Effect}
 
       @type input :: map() | Effect.t()
 

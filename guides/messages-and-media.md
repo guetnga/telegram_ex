@@ -17,8 +17,8 @@ ctx
 ```
 
 At this point the context contains enough payload data, but no HTTP request has
-been made. `send/2` adds the target chat, method, and request format, then calls
-`TelegramEx.API.request/1`. On success it returns a successful effect. On
+been made. `send/2` adds the target chat and calls the corresponding
+`TelegramEx.BotAPI` method using `ctx.client`. On success it returns a successful effect. On
 failure it returns an effect with `:error` set.
 
 ## Text Messages

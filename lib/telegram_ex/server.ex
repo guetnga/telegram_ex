@@ -8,10 +8,10 @@ defmodule TelegramEx.Server do
 
   use GenServer
   require Logger
-  alias TelegramEx.{API, Command, Config, Effect, FSM, Types}
-  alias TelegramEx.Types.{CallbackQuery, Message}
+  alias TelegramEx.{BotAPI, Client, Command, Config, Effect, FSM}
+  alias TelegramEx.Types.{CallbackQuery, Message, Update}
 
-  @type chat_id :: TelegramEx.Types.chat_id()
+  @type chat_id :: FSM.chat_id()
 
   @typedoc """
   Internal server state.
@@ -21,7 +21,7 @@ defmodule TelegramEx.Server do
   @type state :: %{
           bot_module: module(),
           bot_name: atom(),
-          token: String.t(),
+          client: Client.t(),
           routers: list(module()),
           offset: integer()
         }
@@ -32,9 +32,12 @@ defmodule TelegramEx.Server do
 
   @impl true
   def init({bot_module, bot_name, routers}) do
-    token = Config.token(bot_name)
+    client = bot_name |> Config.token() |> Client.new()
 
-    Command.register_all(token, bot_module)
+    case Command.register_all(client, bot_module) do
+      :ok -> :ok
+      {:error, reason} -> Logger.error("Command registration failed: #{inspect(reason)}")
+    end
 
     case FSM.init(bot_name) do
       :ok ->
@@ -42,7 +45,7 @@ defmodule TelegramEx.Server do
           bot_module: bot_module,
           bot_name: bot_name,
           routers: routers,
-          token: token,
+          client: client,
           offset: 0
         }
 
@@ -61,17 +64,15 @@ defmodule TelegramEx.Server do
   end
 
   @spec poll_updates(state()) :: no_return()
-  defp poll_updates(%{token: token, offset: offset} = state) do
-    Process.put(:token, token)
-
-    case API.get_updates(token, offset) do
+  defp poll_updates(%{client: client, offset: offset} = state) do
+    case BotAPI.get_updates(client, offset: offset) do
       {:ok, updates} ->
         Enum.each(updates, &process_update(&1, state))
 
         new_offset =
           case updates do
             [] -> offset
-            updates -> List.last(updates)["update_id"] + 1
+            updates -> List.last(updates).update_id + 1
           end
 
         poll_updates(%{state | offset: new_offset})
@@ -82,25 +83,21 @@ defmodule TelegramEx.Server do
     end
   end
 
-  @spec process_update(map(), state()) :: :ok | {:error, term()}
+  @spec process_update(Update.t(), state()) :: :ok | {:error, term()}
   defp process_update(update, %{
          bot_module: bot_module,
          bot_name: bot_name,
-         token: token,
+         client: client,
          routers: routers
        }) do
-    cond do
-      update["message"] ->
-        update["message"]
-        |> parse_message()
-        |> run_handler(bot_module, bot_name, token, routers, :handle_message)
+    case update do
+      %Update{message: %Message{} = message} ->
+        run_handler(message, bot_module, bot_name, client, routers, :handle_message)
 
-      update["callback_query"] ->
-        update["callback_query"]
-        |> parse_callback_query()
-        |> run_handler(bot_module, bot_name, token, routers, :handle_callback)
+      %Update{callback_query: %CallbackQuery{} = query} ->
+        run_handler(query, bot_module, bot_name, client, routers, :handle_callback)
 
-      true ->
+      _ ->
         :ok
     end
   end
@@ -109,14 +106,14 @@ defmodule TelegramEx.Server do
           Message.t() | CallbackQuery.t(),
           module(),
           atom(),
-          String.t(),
+          Client.t(),
           list(module()),
           atom()
         ) :: :ok | {:error, term()}
-  defp run_handler(message, bot_module, bot_name, token, routers, handler) do
+  defp run_handler(message, bot_module, bot_name, client, routers, handler) do
     chat_id = get_chat_id(message)
     {state, data} = FSM.get_state(bot_name, chat_id)
-    ctx = %{state: state, data: data, token: token}
+    ctx = %{state: state, data: data, client: client}
 
     ctx =
       if message.message_thread_id do
@@ -164,10 +161,4 @@ defmodule TelegramEx.Server do
   @spec get_chat_id(Message.t() | CallbackQuery.t()) :: chat_id()
   defp get_chat_id(%CallbackQuery{message: %{chat: chat}}), do: chat.id
   defp get_chat_id(%Message{chat: chat}), do: chat.id
-
-  @spec parse_message(map()) :: Message.t()
-  defp parse_message(message) when is_map(message), do: Types.Message.from_map(message)
-
-  @spec parse_callback_query(map()) :: CallbackQuery.t()
-  defp parse_callback_query(callback_query), do: CallbackQuery.from_map(callback_query)
 end

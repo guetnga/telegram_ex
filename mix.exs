@@ -9,6 +9,8 @@ defmodule TelegramEx.MixProject do
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
       build_embedded: Mix.env() == :prod,
+      elixirc_paths: if(Mix.env() in [:dev, :test], do: ["lib", "dev"], else: ["lib"]),
+      aliases: aliases(),
       package: package(),
       description: description(),
       deps: deps(),
@@ -16,6 +18,26 @@ defmodule TelegramEx.MixProject do
       docs: docs(),
       source_url: "https://github.com/guetnga/telegram_ex"
     ]
+  end
+
+  # A fresh checkout has no generated structs yet, so load the task before compilation.
+  defp aliases do
+    if File.exists?("dev/mix/tasks/tgx.gen.exs") do
+      [
+        "tgx.gen": fn args ->
+          Mix.Task.run("deps.loadpaths")
+
+          for file <- ~w(ir html_parser compatibility generator) do
+            Code.require_file("dev/telegram_ex/codegen/#{file}.ex", __DIR__)
+          end
+
+          Code.require_file("dev/mix/tasks/tgx.gen.exs")
+          apply(Mix.Tasks.Tgx.Gen, :run, [args])
+        end
+      ]
+    else
+      []
+    end
   end
 
   def application do
@@ -32,7 +54,8 @@ defmodule TelegramEx.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.14", only: :dev, runtime: false},
-      {:plug, "~> 1.0", only: :test, runtime: false}
+      {:plug, "~> 1.0", only: :test, runtime: false},
+      {:floki, "~> 0.38", only: [:dev, :test], runtime: false}
     ]
   end
 

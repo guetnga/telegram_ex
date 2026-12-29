@@ -66,8 +66,8 @@ defmodule TelegramEx.Builder.Message do
     input
     |> Effect.wrap()
     |> Effect.then(fn ctx ->
-      case API.answer_callback_query(ctx.token, callback) do
-        :ok -> {:ok, ctx}
+      case BotAPI.answer_callback_query(ctx.client, callback_query_id: callback.id) do
+        {:ok, true} -> {:ok, ctx}
         {:error, reason} -> {:error, reason}
       end
     end)
@@ -80,19 +80,6 @@ defmodule TelegramEx.Builder.Message do
   """
   @spec send(input(), integer()) :: Effect.t()
   def send(input, id) do
-    input
-    |> Effect.wrap()
-    |> Effect.then(fn ctx ->
-      new_ctx =
-        ctx
-        |> Map.put(:chat_id, id)
-        |> Map.put(:method, "sendMessage")
-        |> Map.put(:format, :json)
-
-      case API.request(new_ctx) do
-        :ok -> {:ok, new_ctx}
-        {:error, reason} -> {:error, reason}
-      end
-    end)
+    Builder.deliver(input, id, &BotAPI.send_message/2)
   end
 end

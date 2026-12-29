@@ -18,7 +18,7 @@ defmodule TelegramEx.Command do
   - `:message` - The original message struct (TelegramEx.Types.Message.t())
   """
 
-  alias TelegramEx.API
+  alias TelegramEx.{BotAPI, Client}
 
   @typedoc """
   Command struct type.
@@ -40,15 +40,18 @@ defmodule TelegramEx.Command do
   @doc """
   Registers all commands defined in a bot module and its routers.
   """
-  @spec register_all(String.t(), module()) :: :ok | {:error, term()}
-  def register_all(token, module) do
+  @spec register_all(Client.t(), module()) :: :ok | {:error, term()}
+  def register_all(client, module) do
     commands =
       module
       |> command_modules()
       |> Enum.flat_map(&module_commands/1)
       |> Enum.uniq_by(& &1.command)
 
-    API.set_my_commands(commands, token)
+    case BotAPI.set_my_commands(client, commands: commands) do
+      {:ok, true} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   @doc """

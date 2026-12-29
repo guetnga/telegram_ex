@@ -99,7 +99,7 @@ typed arguments, parse `message.text` yourself or build a small parser on top.
 When the bot starts, `TelegramEx.Server` calls:
 
 ```elixir
-TelegramEx.Command.register_all(token, bot_module)
+TelegramEx.Command.register_all(client, bot_module)
 ```
 
 Registration:
